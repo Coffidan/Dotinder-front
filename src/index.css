@@ -1,0 +1,442 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ============================================================
+   Dotinder — дизайн-система
+   Тёмная минималистичная тема, один акцентный красный #c62828.
+   ============================================================ */
+:root {
+  --bg: #0a0a0c;
+  --bg-elev: #131317;
+  --bg-elev-2: #191920;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #ececef;
+  --text-dim: #9b9ba6;
+  --text-mute: #6c6c78;
+  --accent: #c62828;
+  --accent-hover: #e53935;
+  --accent-press: #b71c1c;
+  --accent-soft: rgba(198, 40, 40, 0.12);
+  --accent-border: rgba(198, 40, 40, 0.45);
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(900px 480px at 50% -12%, rgba(198, 40, 40, 0.16), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .title-font {
+  font-family: 'Cinzel', 'Inter', serif;
+  letter-spacing: 0.01em;
+  font-weight: 700;
+}
+
+.centered-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 72px);
+  text-align: center;
+  padding: 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.card-container {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 28px 20px 72px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ============ Login Page ============ */
+.login-page {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.login-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.login-content.login-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.login-panel {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.login-international {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.login-international span {
+  letter-spacing: 0.34em;
+  font-size: 10.5px;
+  color: var(--text-mute);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.login-line {
+  width: 40px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent));
+}
+.login-line-right {
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+.login-logo-text {
+  font-family: 'Cinzel', serif !important;
+  font-weight: 800 !important;
+  margin: 6px 0 4px !important;
+  font-size: clamp(30px, 7.5vw, 52px) !important;
+  line-height: 1;
+  letter-spacing: 0.04em !important;
+  color: var(--text);
+  max-width: 100%;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+.login-logo-text .accent-dot {
+  color: var(--accent);
+}
+
+.login-subtitle {
+  color: var(--text-dim);
+  letter-spacing: 0.28em;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.login-description {
+  color: var(--text-dim);
+  text-align: center;
+  margin-bottom: 22px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.login-feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+}
+.login-feature-text {
+  color: var(--text-dim);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* ============ Navbar ============ */
+.dota-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(10, 10, 12, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.dota-navbar-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: relative;
+}
+
+.dota-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.dota-brand-mark {
+  width: 30px;
+  height: 30px;
+  display: block;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+.dota-brand-text {
+  font-family: 'Cinzel', serif;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  color: var(--text);
+}
+.dota-brand-text .accent-dot { color: var(--accent); }
+
+.dota-nav-links {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.dota-nav-btn {
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--text-dim);
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+.dota-nav-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.dota-nav-btn.active {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.dota-logout-btn {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+  padding: 8px 15px;
+  margin-left: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.dota-logout-btn:hover {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent-soft);
+}
+.dota-logout-btn:disabled { opacity: 0.5; cursor: default; }
+
+.dota-nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* ============ Panel / Card ============ */
+.dota-panel {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.dota-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.dota-card-corner { display: none; }
+
+/* Helpers: сохранены имена, перекрашены под единый тон */
+.gold-text { color: var(--text); font-weight: 700; }
+.radiant-text { color: var(--accent); }
+.dire-text { color: var(--accent); }
+
+/* ============ Buttons ============ */
+.btn-dota-primary {
+  font-family: 'Inter', sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  color: #fff !important;
+  background: var(--accent) !important;
+  border: 1px solid var(--accent) !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  transition: background 0.18s ease, transform 0.18s ease !important;
+}
+.btn-dota-primary:hover {
+  background: var(--accent-hover) !important;
+  border-color: var(--accent-hover) !important;
+  transform: translateY(-1px);
+}
+.btn-dota-primary:active { background: var(--accent-press) !important; transform: translateY(0); }
+.btn-dota-primary:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+.btn-dota-radiant {
+  font-family: 'Inter', sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  color: var(--text) !important;
+  background: transparent !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  transition: all 0.18s ease !important;
+}
+.btn-dota-radiant:hover {
+  border-color: var(--accent) !important;
+  color: #fff !important;
+  background: var(--accent-soft) !important;
+  transform: translateY(-1px);
+}
+.btn-dota-radiant:disabled { opacity: 0.45 !important; transform: none !important; }
+
+/* ============ Medal badge ============ */
+.medal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 15px 7px 8px;
+  border-radius: 40px;
+}
+.medal-dot {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ============ Scrollbar ============ */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb {
+  background: #2a2a33;
+  border-radius: 5px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+::selection { background: rgba(198, 40, 40, 0.4); color: #fff; }
+
+/* ============ Animations ============ */
+@keyframes cardSlideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.card-slide-up { animation: cardSlideUp 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fade-in { animation: fadeIn 0.4s ease both; }
+
+.swipe-card-enter {
+  opacity: 0;
+  transform: translateX(50px) scale(0.97);
+}
+.swipe-card-enter-active {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  transition: all 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ============ Responsive ============ */
+@media (max-width: 760px) {
+  .dota-navbar-inner { flex-wrap: nowrap; }
+  .dota-nav-toggle { display: inline-flex; }
+  .dota-nav-links {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 16px;
+    left: 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 10px;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .dota-nav-links.open { display: flex; }
+  .dota-nav-btn { text-align: left; padding: 11px 14px; }
+  .dota-logout-btn { margin-left: 0; margin-top: 4px; padding: 11px 14px; }
+}
+
+@media (max-width: 640px) {
+  .card-container { padding: 20px 14px 64px; }
+  .login-page { padding: 24px 14px; }
+  .login-logo-text { font-size: clamp(30px, 11vw, 44px); letter-spacing: 0.03em; }
+  .login-subtitle { letter-spacing: 0.16em; font-size: 10.5px; }
+  .login-international span { letter-spacing: 0.22em; font-size: 9.5px; }
+  .login-line { width: 24px; }
+}

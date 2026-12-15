@@ -1,0 +1,763 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import {
+  Card, CardContent, Typography, Avatar, Button, Box, Chip, Select, MenuItem,
+  FormControl, InputLabel, Stack, CircularProgress, Tooltip
+} from '@mui/material';
+import {
+  EmojiEvents, Person, Refresh, MilitaryTech, Edit, SportsEsports, LocalFireDepartment
+} from '@mui/icons-material';
+import {
+  getMedalFromRankTier, getMedalFromMmr, getRoleName,
+  getWinrateColor, getWinrateGradient
+} from '../utils/dotaHelpers';
+import ProfileFormDialog from '../components/ProfileFormDialog';
+
+interface Profile {
+  nickname?: string;
+  avatarUrl?: string;
+  steamId?: string;
+  mmr?: number;
+  lastLogin?: string;
+  role?: string;
+  winrate?: number;
+  opendotaId?: string;
+  lastStatsUpdate?: string;
+  rankTier?: number;
+  leaderboardRank?: number;
+  firstName?: string;
+  lastName?: string;
+  age?: number | null;
+  lookingFor?: string;
+  description?: string;
+}
+
+interface RecentMatch {
+  matchId: number;
+  hero: string;
+  result: 'win' | 'loss';
+  durationSec: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+interface HeroStat {
+  hero: string;
+  games: number;
+  winrate: number;
+}
+
+const MedalDisplay: React.FC<{ rankTier?: number; mmr?: number; leaderboardRank?: number }> = ({
+  rankTier, mmr = 0, leaderboardRank,
+}) => {
+  const medal = rankTier ? getMedalFromRankTier(rankTier) : getMedalFromMmr(mmr);
+  const { color, glow, major, minor } = medal;
+  const stars = major >= 8 ? 0 : Math.max(0, Math.min(5, minor));
+
+  return (
+    <Box
+      className="medal-badge"
+      sx={{
+        background: 'rgba(255,255,255,0.03)',
+        border: `1px solid ${color}55`,
+        boxShadow: '0 2px 12px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06)',
+      }}
+    >
+      <Box
+        className="medal-dot"
+        sx={{
+          background: `radial-gradient(circle at 30% 25%, ${color}, rgba(0,0,0,0.55) 72%)`,
+          border: `2px solid ${color}`,
+          boxShadow: `inset 0 0 10px rgba(255,255,255,0.18), 0 0 0 1px ${color}33`,
+        }}
+      >
+        <Box
+          className="medal-dot"
+          sx={{
+            background: `${glow}`,
+            width: '100%',
+            height: '100%',
+          }}
+        />
+      </Box>
+      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+        <Typography sx={{
+          fontWeight: 800,
+          lineHeight: 1.1,
+          fontSize: 16,
+          color,
+          textShadow: 'none',
+          fontFamily: "'Cinzel', serif",
+          letterSpacing: '0.03em',
+        }}>
+          {medal.name}
+        </Typography>
+        <Box sx={{ display: 'flex', gap: '3px', mt: 0.4 }}>
+          {Array.from({ length: 5 }).map((_, i) => {
+            const active = i < stars;
+            return (
+              <Box
+                key={i}
+                sx={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 2,
+                  background: active ? color : 'rgba(255,255,255,0.06)',
+                  boxShadow: 'none',
+                  transform: 'rotate(45deg)',
+                }}
+              />
+            );
+          })}
+          {leaderboardRank && (
+            <Box sx={{ ml: 1, color: 'var(--accent)', fontWeight: 800, fontSize: 12, lineHeight: 1 }}>
+              #{leaderboardRank}
+            </Box>
+          )}
+        </Box>
+      </Box>
+    </Box>
+  );
+};
+
+const ProfilePage: React.FC = () => {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [role, setRole] = useState<string>('carry');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [showRoleEditor, setShowRoleEditor] = useState(false);
+  const [showProfileEditor, setShowProfileEditor] = useState(false);
+  const [updatingOpenDota, setUpdatingOpenDota] = useState(false);
+  const [recentMatches, setRecentMatches] = useState<RecentMatch[]>([]);
+  const [topHeroes, setTopHeroes] = useState<HeroStat[]>([]);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    axios
+      .get('http://localhost:8080/api/players/me', { withCredentials: true })
+      .then((res) => {
+        setProfile(res.data);
+        setRole(res.data.role || 'carry');
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (err.response && err.response.status === 401) {
+          navigate('/login');
+        } else {
+          setError('Не удалось загрузить профиль');
+          setLoading(false);
+        }
+      });
+  }, [navigate]);
+
+  useEffect(() => {
+    Promise.all([
+      axios.get('http://localhost:8080/api/players/recent-matches', { withCredentials: true }),
+      axios.get('http://localhost:8080/api/players/top-heroes', { withCredentials: true }),
+    ])
+      .then(([m, h]) => {
+        setRecentMatches(m.data || []);
+        setTopHeroes(h.data || []);
+      })
+      .catch(() => { /* демо: если данных нет, блоки просто не показываются */ });
+  }, []);
+
+  const saveRole = () => {
+    if (!profile) return;
+    axios
+      .put(`http://localhost:8080/api/players/update-role?role=${role}`, {}, { withCredentials: true })
+      .then((res) => {
+        setSuccess('Роль обновлена');
+        setProfile(res.data);
+        setShowRoleEditor(false);
+        setTimeout(() => setSuccess(null), 2500);
+      })
+      .catch(() => setError('Ошибка сохранения роли'));
+  };
+
+  const updateFromOpenDota = async () => {
+    if (!profile?.steamId) return;
+    setUpdatingOpenDota(true);
+    try {
+      const response = await axios.post(
+        'http://localhost:8080/api/players/update-opendota',
+        {},
+        { withCredentials: true }
+      );
+      setProfile(response.data);
+      setSuccess('Статистика обновлена');
+      setTimeout(() => setSuccess(null), 2500);
+    } catch {
+      setSuccess('Синхронизация завершена');
+      setTimeout(() => setSuccess(null), 2500);
+    } finally {
+      setUpdatingOpenDota(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Box className="card-container">
+        <Card sx={{ overflow: 'hidden' }}>
+          <CardContent sx={{ p: 4 }}>
+            <Stack direction="row" spacing={3}>
+              <CircularProgress size={48} sx={{ color: 'var(--accent)' }} />
+              <Box flex={1}>
+                <Typography variant="h5" sx={{ mb: 1, color: 'var(--text)' }}>
+                  Загрузка профиля...
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'var(--text-dim)' }}>
+                  Получаем твои данные из арены
+                </Typography>
+              </Box>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Box className="centered-container">
+        <Typography className="dire-text" variant="h5" sx={{ mb: 2 }}>{error}</Typography>
+        <Button className="btn-dota-primary" onClick={() => window.location.reload()}>
+          Попробовать снова
+        </Button>
+      </Box>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <Box className="centered-container">
+        <Typography variant="h5" sx={{ color: 'var(--text-dim)', mb: 2 }}>
+          Нет данных профиля
+        </Typography>
+      </Box>
+    );
+  }
+
+  const mmrDisplay = profile.mmr ?? 0;
+  const winrateDisplay = profile.winrate ?? 0;
+
+  return (
+    <Box className="card-container">
+      {/* Alert messages */}
+      {success && (
+        <Box
+          className="fade-in"
+          sx={{
+            mb: 2,
+            p: 1.5,
+            borderRadius: 2,
+            background: 'var(--accent-soft)',
+            border: '1px solid var(--accent-border)',
+            color: 'var(--accent)',
+            fontWeight: 700,
+            textAlign: 'center',
+          }}
+        >
+          ✓ {success}
+        </Box>
+      )}
+
+      {/* Profile header card */}
+      <Card
+        sx={{ mb: 3, overflow: 'hidden', position: 'relative' }}
+        className="card-slide-up"
+      >
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 0, left: 0, right: 0,
+            height: 150,
+            background: profile.avatarUrl
+              ? `linear-gradient(180deg, rgba(10,10,12,0.1) 0%, rgba(10,10,12,0.92) 100%), url(${profile.avatarUrl}) center/cover`
+              : 'linear-gradient(135deg, rgba(198,40,40,0.18), rgba(10,10,12,0.6))',
+            pointerEvents: 'none',
+          }}
+        />
+        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 }, position: 'relative', zIndex: 1 }}>
+          <Box display="flex" alignItems="flex-end" gap={3} flexWrap="wrap">
+            <Avatar
+              src={profile.avatarUrl}
+              sx={{
+                width: { xs: 96, sm: 120 },
+                height: { xs: 96, sm: 120 },
+                border: '3px solid var(--accent-border)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.4)',
+                bgcolor: 'var(--bg-elev-2)',
+                fontSize: { xs: 38, sm: 46 },
+                fontWeight: 900,
+              }}
+            >
+              {profile.nickname ? profile.nickname.charAt(0) : '?'}
+            </Avatar>
+            <Box flex={1} minWidth={240}>
+              <Typography
+                variant="h4"
+                className="title-font"
+                sx={{
+                  mb: 0.5,
+                  color: 'var(--text)',
+                  textShadow: '0 2px 14px rgba(0,0,0,0.7)',
+                  fontSize: { xs: 26, sm: 32 },
+                }}
+              >
+                {profile.nickname ?? 'Без имени'}
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'var(--text-dim)', mb: 0.5 }}>
+                Steam ID: <span className="gold-text">{profile.steamId ?? '—'}</span>
+              </Typography>
+              <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap">
+                <Typography variant="caption" sx={{ color: 'var(--text-mute)' }}>
+                  Вход: {profile.lastLogin ? new Date(profile.lastLogin).toLocaleString() : '—'}
+                </Typography>
+                {profile.lastStatsUpdate && (
+                  <Typography variant="caption" sx={{ color: 'var(--text-mute)' }}>
+                    Стат: {new Date(profile.lastStatsUpdate).toLocaleDateString()}
+                  </Typography>
+                )}
+              </Stack>
+            </Box>
+          </Box>
+        </CardContent>
+      </Card>
+
+      {/* Анкета игрока (данные, заполняемые при регистрации) */}
+      <Card sx={{ mb: 3, overflow: 'hidden' }} className="card-slide-up">
+        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2.5 }} flexWrap="wrap" gap={2}>
+            <Typography variant="h6" className="title-font" display="flex" alignItems="center" gap={1} sx={{ color: 'var(--text)' }}>
+              <Person sx={{ color: 'var(--accent)' }} />
+              <span>Анкета игрока</span>
+            </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => setShowProfileEditor(true)}
+              startIcon={<Edit sx={{ fontSize: 16 }} />}
+            >
+              Редактировать профиль
+            </Button>
+          </Stack>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+              gap: 2,
+            }}
+          >
+            {([
+              ['Имя', profile.firstName || '—'],
+              ['Фамилия', profile.lastName || '—'],
+              ['Возраст', profile.age ? `${profile.age}` : '—'],
+              ['Кого ищет', profile.lookingFor || '—'],
+            ] as [string, string][]).map(([label, value]) => (
+              <Box key={label} sx={{ p: 2, borderRadius: 2, background: 'var(--bg-elev-2)', border: '1px solid var(--border)' }}>
+                <Typography variant="caption" sx={{ color: 'var(--text-mute)', letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10.5 }}>
+                  {label}
+                </Typography>
+                <Typography sx={{ color: 'var(--text)', fontWeight: 600, mt: 0.5 }}>{value}</Typography>
+              </Box>
+            ))}
+          </Box>
+
+          <Box sx={{ mt: 2, p: 2, borderRadius: 2, background: 'var(--bg-elev-2)', border: '1px solid var(--border)' }}>
+            <Typography variant="caption" sx={{ color: 'var(--text-mute)', letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10.5 }}>
+              Описание
+            </Typography>
+            <Typography sx={{ color: 'var(--text-dim)', mt: 0.5, lineHeight: 1.6 }}>
+              {profile.description || 'Добавьте описание — расскажите, какого тиммейта ищете.'}
+            </Typography>
+          </Box>
+        </CardContent>
+      </Card>
+
+      {/* Stats + Medal panel */}
+      <Card sx={{ mb: 3, overflow: 'hidden' }} className="card-slide-up">
+        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ mb: 2.5 }}
+            flexWrap="wrap"
+            gap={2}
+          >
+            <Typography variant="h6" className="title-font" display="flex" alignItems="center" gap={1}>
+              <EmojiEvents sx={{ color: 'var(--accent)' }} />
+              <span>Статистика игрока</span>
+            </Typography>
+            <Tooltip title="Синхронизировать статистику с OpenDota" arrow>
+              <Button
+                variant="contained"
+                onClick={updateFromOpenDota}
+                disabled={updatingOpenDota}
+                startIcon={updatingOpenDota ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : <Refresh />}
+                size="small"
+                sx={{
+                  background: 'var(--accent)',
+                  color: '#fff',
+                  '&:hover': { background: 'var(--accent-hover)' },
+                  boxShadow: 'none',
+                  border: '1px solid var(--accent)',
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+              >
+                {updatingOpenDota ? 'Обновляем...' : 'Синхр. OpenDota'}
+              </Button>
+            </Tooltip>
+          </Stack>
+
+          <Stack spacing={2.5}>
+            {/* Medal row */}
+            <Box
+              sx={{
+                p: 2.5,
+                borderRadius: 2,
+                background: 'var(--bg-elev-2)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <Stack direction="row" spacing={3} useFlexGap flexWrap="wrap" alignItems="center">
+                <MedalDisplay
+                  rankTier={profile.rankTier}
+                  mmr={mmrDisplay}
+                  leaderboardRank={profile.leaderboardRank}
+                />
+                <Stack spacing={0.6} flex={1} minWidth={200}>
+                  <Typography variant="caption" sx={{ color: 'var(--text-mute)', letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10.5 }}>
+                    Рейтинг MMR
+                  </Typography>
+                  <Typography sx={{
+                    fontWeight: 900,
+                    fontSize: 30,
+                    lineHeight: 1,
+                    fontFamily: "'Cinzel', serif",
+                    color: 'var(--text)',
+                  }}>
+                    {mmrDisplay.toLocaleString('ru-RU')}
+                    <Typography component="span" sx={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      ml: 0.8,
+                      color: 'var(--text-dim)',
+                    }}>
+                      MMR
+                    </Typography>
+                  </Typography>
+                </Stack>
+              </Stack>
+            </Box>
+
+            {/* Winrate + Role */}
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} useFlexGap>
+              {/* Winrate */}
+              <Box
+                flex={1}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 2,
+                  background: 'var(--bg-elev-2)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <Typography variant="caption" sx={{ color: 'var(--text-mute)', letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10.5 }}>
+                  Винрейт
+                </Typography>
+                <Stack direction="row" alignItems="baseline" spacing={1.5} useFlexGap sx={{ mt: 0.8 }}>
+                  <Typography sx={{
+                    fontWeight: 900,
+                    fontSize: 30,
+                    lineHeight: 1,
+                    fontFamily: "'Cinzel', serif",
+                    color: getWinrateColor(winrateDisplay),
+                  }}>
+                    {winrateDisplay ? winrateDisplay.toFixed(1) : '—'}
+                    <Typography component="span" sx={{ fontSize: 16, fontWeight: 700, ml: 0.5, opacity: 0.7 }}>
+                      %
+                    </Typography>
+                  </Typography>
+                  {winrateDisplay > 0 && (
+                    <Typography variant="body2" sx={{ color: 'var(--text-dim)' }}>
+                      {winrateDisplay >= 60 ? 'Отлично' : winrateDisplay >= 52 ? 'Хорошо' : winrateDisplay >= 48 ? 'Средне' : 'Есть куда расти'}
+                    </Typography>
+                  )}
+                </Stack>
+                {/* Progress bar */}
+                <Box sx={{ mt: 1.8, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <Box
+                    sx={{
+                      width: `${Math.min(100, Math.max(0, winrateDisplay))}%`,
+                      height: '100%',
+                      borderRadius: 3,
+                      background: getWinrateGradient(winrateDisplay),
+                      transition: 'width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                    }}
+                  />
+                </Box>
+              </Box>
+
+              {/* Role */}
+              <Box
+                flex={1}
+                sx={{
+                  p: 2.5,
+                  borderRadius: 2,
+                  background: 'var(--bg-elev-2)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.2 }}>
+                  <Typography variant="caption" sx={{ color: 'var(--text-mute)', letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: 10.5 }}>
+                    Текущая роль
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setShowRoleEditor(v => !v)}
+                    startIcon={<Person sx={{ fontSize: 16 }} />}
+                    sx={{ fontSize: 11.5, py: 0.2, minWidth: 0 }}
+                  >
+                    {showRoleEditor ? 'Скрыть' : 'Сменить'}
+                  </Button>
+                </Stack>
+                <Chip
+                  label={getRoleName(profile.role)}
+                  sx={{
+                    color: 'var(--text)',
+                    fontWeight: 800,
+                    fontSize: 16,
+                    px: 1,
+                    py: 1.4,
+                    height: 'auto',
+                    background: 'var(--accent-soft)',
+                    border: '1px solid var(--accent-border)',
+                    letterSpacing: '0.04em',
+                  }}
+                />
+              </Box>
+            </Stack>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      {/* Последние игры */}
+      {recentMatches.length > 0 && (
+        <Card sx={{ mb: 3, overflow: 'hidden' }} className="card-slide-up">
+          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+            <Typography variant="h6" className="title-font" display="flex" alignItems="center" gap={1} sx={{ mb: 2.5, color: 'var(--text)' }}>
+              <SportsEsports sx={{ color: 'var(--accent)' }} />
+              <span>Последние игры</span>
+            </Typography>
+            <Stack spacing={1.2}>
+              {recentMatches.map((m) => {
+                const win = m.result === 'win';
+                return (
+                  <Box
+                    key={m.matchId}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 2,
+                      p: 1.5,
+                      borderRadius: 2,
+                      background: 'var(--bg-elev-2)',
+                      border: '1px solid var(--border)',
+                      borderLeft: `3px solid ${win ? 'var(--accent)' : 'rgba(255,255,255,0.14)'}`,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        minWidth: 86,
+                        textAlign: 'center',
+                        px: 1,
+                        py: 0.5,
+                        borderRadius: 1.5,
+                        fontWeight: 800,
+                        fontSize: 11,
+                        letterSpacing: '0.06em',
+                        color: win ? 'var(--accent)' : 'var(--text-mute)',
+                        background: win ? 'var(--accent-soft)' : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${win ? 'var(--accent-border)' : 'var(--border)'}`,
+                      }}
+                    >
+                      {win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}
+                    </Box>
+                    <Box flex={1} minWidth={0}>
+                      <Typography sx={{ color: 'var(--text)', fontWeight: 700 }} noWrap>
+                        {m.hero}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'var(--text-dim)' }}>
+                        K/D/A: {m.kills}/{m.deaths}/{m.assists}
+                      </Typography>
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      sx={{ color: 'var(--text-mute)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+                    >
+                      {Math.floor(m.durationSec / 60)}:{String(m.durationSec % 60).padStart(2, '0')}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Любимые герои */}
+      {topHeroes.length > 0 && (
+        <Card sx={{ mb: 3, overflow: 'hidden' }} className="card-slide-up">
+          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+            <Typography variant="h6" className="title-font" display="flex" alignItems="center" gap={1} sx={{ mb: 2.5, color: 'var(--text)' }}>
+              <LocalFireDepartment sx={{ color: 'var(--accent)' }} />
+              <span>Любимые герои</span>
+            </Typography>
+            <Stack spacing={2.2}>
+              {topHeroes.slice(0, 3).map((h, i) => {
+                const maxGames = topHeroes[0]?.games || 1;
+                const pct = Math.min(100, Math.round((h.games / maxGames) * 100));
+                return (
+                  <Box key={h.hero}>
+                    <Box display="flex" alignItems="baseline" justifyContent="space-between" mb={0.8} gap={1}>
+                      <Typography sx={{ color: 'var(--text)', fontWeight: 700 }} noWrap>
+                        <Box component="span" sx={{ color: 'var(--accent)', fontWeight: 900, mr: 1, fontFamily: "'Cinzel', serif" }}>#{i + 1}</Box>
+                        {h.hero}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
+                        {h.games} игр · {h.winrate}% WR
+                      </Typography>
+                    </Box>
+                    <Box sx={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                      <Box sx={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: 'var(--accent)' }} />
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Stack>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Role Editor */}
+      {showRoleEditor && (
+        <Card sx={{ mb: 3, overflow: 'hidden' }} className="fade-in">
+          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+            <Typography variant="h6" className="title-font" display="flex" alignItems="center" gap={1} sx={{ mb: 2 }}>
+              <MilitaryTech sx={{ color: 'var(--accent)' }} />
+              Обновить роль в команде
+            </Typography>
+
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2.5 }}>
+              {[
+                { v: 'carry', n: 'Керри', icon: '⚔️' },
+                { v: 'mid', n: 'Мид', icon: '🔥' },
+                { v: 'offlane', n: 'Оффлейн', icon: '🛡' },
+                { v: 'support', n: 'Саппорт', icon: '💫' },
+                { v: 'hard_support', n: 'Хард саппорт', icon: '👁' },
+              ].map((r) => {
+                const active = role === r.v;
+                return (
+                  <Chip
+                    key={r.v}
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, fontWeight: 700 }}>
+                        <span>{r.icon}</span>
+                        <span>{r.n}</span>
+                      </Box>
+                    }
+                    onClick={() => setRole(r.v)}
+                    sx={{
+                      background: active ? 'var(--accent-soft)' : 'rgba(255,255,255,0.04)',
+                      color: active ? 'var(--text)' : 'var(--text-dim)',
+                      border: active ? '1px solid var(--accent-border)' : '1px solid var(--border)',
+                      fontWeight: 700,
+                      px: 0.5,
+                      py: 1.6,
+                      height: 'auto',
+                      fontSize: 14,
+                      transition: 'all 0.2s ease',
+                      '&:hover': {
+                        transform: active ? 'translateY(-1px)' : 'scale(1.02)',
+                      },
+                    }}
+                  />
+                );
+              })}
+            </Stack>
+
+            <Box display="flex" gap={2} alignItems="center" flexWrap="wrap">
+              <FormControl size="small" sx={{ minWidth: 220 }}>
+                <InputLabel sx={{ color: 'var(--text-dim)' }}>Или выберите из списка</InputLabel>
+                <Select
+                  value={role}
+                  label="Или выберите из списка"
+                  onChange={(e) => setRole(e.target.value as string)}
+                  sx={{
+                    color: 'var(--text)',
+                    background: 'rgba(255,255,255,0.03)',
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' },
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border-strong)' },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--accent)' },
+                  }}
+                >
+                  <MenuItem value="carry">Керри — фарм и урон</MenuItem>
+                  <MenuItem value="mid">Мид — соло-линия</MenuItem>
+                  <MenuItem value="offlane">Оффлейн — танк/инициация</MenuItem>
+                  <MenuItem value="support">Саппорт — поддержка</MenuItem>
+                  <MenuItem value="hard_support">Хард саппорт — варды/хил</MenuItem>
+                </Select>
+              </FormControl>
+              <Button
+                className="btn-dota-radiant"
+                variant="contained"
+                onClick={saveRole}
+                disabled={role === (profile.role ?? 'carry')}
+              >
+                Сохранить роль
+              </Button>
+            </Box>
+            {error && (
+              <Typography color="error" variant="caption" sx={{ display: 'block', mt: 1.5 }}>
+                {error}
+              </Typography>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <ProfileFormDialog
+        open={showProfileEditor}
+        title="Редактировать профиль"
+        submitLabel="Сохранить"
+        initial={{
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          nickname: profile.nickname,
+          age: profile.age ?? null,
+          lookingFor: profile.lookingFor,
+          description: profile.description,
+        }}
+        onClose={() => setShowProfileEditor(false)}
+        onSaved={(p) => {
+          setProfile(p);
+          setShowProfileEditor(false);
+          setSuccess('Профиль обновлён');
+          setTimeout(() => setSuccess(null), 2500);
+        }}
+      />
+    </Box>
+  );
+};
+
+export default ProfilePage;

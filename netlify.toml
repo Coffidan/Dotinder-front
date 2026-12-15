@@ -1,0 +1,9 @@
+[build]
+  command = "npm run build"
+  publish = "build"
+
+# SPA: любой маршрут отдаёт index.html, чтобы работал react-router при перезагрузке страницы
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
